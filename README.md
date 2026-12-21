@@ -1,134 +1,95 @@
 # ListFolders
 
-A .NET console application that scans directories and generates an XML representation of folder structures based on file search patterns.
+ListFolders scans a directory tree for files that match one or more search patterns and writes the folders that contain them to a hierarchical XML file. The XML file can be opened in a browser, because it carries an embedded XSLT stylesheet that renders it as a nested list.
 
-## Overview
+The repository contains the command line tool and the two NuGet packages it is built on.
 
-ListFolders is a command-line tool that recursively searches for files matching specified patterns within a directory tree and creates a hierarchical XML output representing the folder structure. The tool can automatically compare the new output with previous results using Beyond Compare (if installed).
+## Projects
 
-## Features
+| Project | Type | Target | Description |
+|---|---|---|---|
+| `ListFolders` | Console app | net10.0 | Command line tool |
+| `FolderList` | NuGet package [DoenaSoft.FolderList](https://www.nuget.org/packages/DoenaSoft.FolderList) | netstandard2.0, net10.0 | Scanning and XML generation logic |
+| `FolderList.Xml` | NuGet package [DoenaSoft.FolderList.Xml](https://www.nuget.org/packages/DoenaSoft.FolderList.Xml) | netstandard2.0, net10.0 | XML data model, reader and writer |
+| `FolderList.Tests` | MSTest project | net10.0 | Unit tests |
 
-- **Pattern-based file search**: Search for files using multiple comma-separated patterns
-- **Hierarchical XML output**: Generates a structured XML representation of folders containing matching files
-- **Automatic comparison**: Integrates with Beyond Compare to show differences between current and previous scans
-- **Smart folder grouping**: Automatically consolidates multi-disc/multi-part folders (cd*, disc*, part*)
-- **Timestamp tracking**: Records last write time for folders
+Dependencies between the projects:
 
-## Requirements
+```
+ListFolders --> FolderList --> FolderList.Xml --> DoenaSoft.ToolBox (NuGet)
+FolderList.Tests --> FolderList
+```
 
-- .NET 10.0 Runtime
-- Optional: Beyond Compare 5 (for automatic comparison of results - checks `C:\Program Files\Beyond Compare 5\BCompare.exe`)
+See the readme in the `FolderList` and `FolderList.Xml` folders for the API of each package.
 
-## Installation
+## Command line tool
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/DJDoena/ListFolders.git
-   ```
-
-2. Build the project:
-   ```bash
-   dotnet build
-   ```
-
-## Usage
-
-```bash
+```
 ListFolders <root-folder> <search-patterns> <output-file>
 ```
 
-### Parameters
+| Argument | Description |
+|---|---|
+| `<root-folder>` | The folder that is scanned recursively |
+| `<search-patterns>` | Comma-separated file patterns, e.g. `"*.mp4,*.mkv"` |
+| `<output-file>` | The XML file to create |
 
-- `<root-folder>`: The root directory to scan
-- `<search-patterns>`: Comma-separated list of file patterns to search for (e.g., "*.mp4,*.avi")
-- `<output-file>`: Path to the output XML file
+Put arguments that contain spaces in double quotes. Example:
 
-### Example
-
-```bash
-ListFolders "C:\Videos" "*.mp4,*.mkv" "C:\Output\video-list.xml"
+```
+ListFolders "C:\Videos" "*.mp4,*.mkv" "C:\Videos\video-list.xml"
 ```
 
-This will:
-1. Scan all subdirectories under `C:\Videos`
-2. Find all folders containing `.mp4` or `.mkv` files
-3. Generate an XML file at `C:\Output\video-list.xml`
-4. If a previous version exists, automatically open Beyond Compare to show differences
+What the tool does:
 
-## Project Structure
+- Every folder below the root folder that contains at least one matching file is listed. Files directly in the root folder are ignored.
+- Folders whose name starts with `cd `, `disc ` or `part ` (for example `Disc 1`, `Disc 2`) are merged into their parent folder.
+- Each listed folder gets the last write time (UTC) of its newest matching file.
+- Paths on drive `N:\` are written as `/Folder/Sub/` instead of `N:\Folder\Sub`.
+- An existing output file is kept as `<output-file>.old`, and a previous `.old` file becomes `.old.old`.
+- If a previous file exists and Beyond Compare 5 is installed at `C:\Program Files\Beyond Compare 5\BCompare.exe`, the new and the old file are opened side by side.
 
-- **ListFolders**: Console application entry point (.NET 10.0)
-- **FolderList**: Core library containing the scanning and XML generation logic (.NET Standard 2.0 / .NET 10.0)
-- **FolderList.Xml**: NuGet package for XML schema handling (.NET Standard 2.0 / .NET 10.0)
-- **FolderList.Tests**: MSTest-based unit tests (.NET 10.0)
+Invalid or missing arguments are reported together with the usage text, and the exit code is 1.
 
-## Dependencies
+These behaviors belong to the tool. The `FolderList` package leaves them to the caller through three interfaces, which the tool implements in `MultiDiscFolderConsolidator`, `NetworkPathTransformer` and `TwoLevelBackupStrategy`.
 
-### NuGet Packages
-- [DoenaSoft.FolderList.Xml](https://www.nuget.org/packages/DoenaSoft.FolderList.Xml/) (v1.0.5): XML schema library for folder list serialization
-- [DoenaSoft.ToolBox](https://www.nuget.org/packages/DoenaSoft.ToolBox/) (v3.0.4): XML serialization utilities (used by FolderList.Xml)
-- [MSTest.Sdk](https://www.nuget.org/packages/MSTest.Sdk/) (v4.0.2): Testing framework
-- [Microsoft.NET.Test.Sdk](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/) (v18.4.0): .NET test SDK
-- [MSTest.TestAdapter](https://www.nuget.org/packages/MSTest.TestAdapter/) (v4.2.1): MSTest adapter
-- [MSTest.TestFramework](https://www.nuget.org/packages/MSTest.TestFramework/) (v4.2.1): MSTest framework
+## Output format
 
-## How It Works
-
-1. **Scanning** (`Creator.Scan`): The main entry point orchestrates the scanning process
-2. **File Discovery** (`FolderGetter`): Recursively searches for files matching the specified patterns
-3. **Folder Collection**: Identifies all unique folders containing matching files
-4. **XML Generation** (`XmlCreator`): Creates a hierarchical XML structure representing the folder tree
-5. **Cleanup** (`Cleaner`): Removes redundant entries and optimizes the output
-6. **Serialization** (`Serializer`): Saves the XML to the specified output file
-7. **Comparison**: If a previous version exists, launches Beyond Compare for side-by-side comparison (if Beyond Compare 5 is installed)
-
-### Special Folder Handling
-
-The tool recognizes and consolidates folders starting with:
-- `cd*` (e.g., cd1, cd2)
-- `part*` (e.g., part1, part2)
-- `disc*` (e.g., disc1, disc2)
-
-These folders are grouped together under their parent folder to avoid duplicate entries.
-
-## Building
-
-### Debug Configuration
-
-```bash
-dotnet build -c Debug
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<doc>
+  <RootItem>
+	<Item Name="Movies">
+	  <Item Name="Action" LastWriteTime="2024-01-15T10:30:00Z">
+		<FullPath>C:\Videos\Movies\Action</FullPath>
+	  </Item>
+	</Item>
+  </RootItem>
+  <!-- embedded xsl:stylesheet -->
+</doc>
 ```
 
-The assembly version is automatically generated based on the current timestamp in the format `yyyy.MM.dd.HHmm`.
+The actual file also contains an `xml-stylesheet` instruction and the stylesheet itself. Only folders without sub-folders in the list carry a `FullPath`.
 
-### Running Tests
+## Build and test
 
-The project uses MSTest for unit testing. To run tests:
+Requires the .NET 10 SDK and Windows (the scanner works with backslash paths).
 
-```bash
+```
+dotnet build
 dotnet test
 ```
 
-Tests include:
-- `DirectoryInfoEqualityComparerTests`: Tests for folder comparison logic
-- `FolderInfoTests`: Tests for folder information handling
-- `DocumentTests`: Tests for XML document generation
+The version of the `ListFolders` executable is the build time in the format `yyyy.MM.dd.HHmm`.
 
-Mock implementations of the IO abstraction layer are provided for testing purposes.
+## NuGet packages
+
+The two packages are published to nuget.org by the GitHub Actions workflows in `.github\workflows`. The `RepositoryUrl` must be set in the `.csproj` of each package for that to work.
 
 ## License
 
-MIT License
-
-## Author
-
-DJ Doena / Doena Soft.
+MIT License. Copyright (c) Doena Soft.
 
 ## Links
 
-- [GitHub Repository](https://github.com/DJDoena/ListFolders)
-- [Project Homepage](https://github.com/DJDoena/ListFolders)
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
+- [GitHub repository](https://github.com/DJDoena/ListFolders)

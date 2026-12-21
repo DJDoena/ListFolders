@@ -15,6 +15,7 @@
 		<RepositoryUrl>https://github.com/DJDoena/ListFolders</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
 		<PackageIcon>djdsoft.png</PackageIcon>
+		<PackageReadmeFile>readme.md</PackageReadmeFile>
 		<Description>XML schemas for handling ListFolders</Description>
 		<Company>Doena Soft.</Company>
 		<Authors>DJ Doena</Authors>
