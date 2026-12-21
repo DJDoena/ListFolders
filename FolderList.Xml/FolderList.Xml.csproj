@@ -19,8 +19,8 @@
 		<Company>Doena Soft.</Company>
 		<Authors>DJ Doena</Authors>
 		<Copyright>Copyright © Doena Soft. 2025 - 2026</Copyright>
-		<Version>1.0.8</Version>
-		<FileVersion>1.0.8</FileVersion>
+		<Version>1.0.9</Version>
+		<FileVersion>1.0.9</FileVersion>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -29,7 +29,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="DoenaSoft.ToolBox" Version="3.0.4" />
+		<EmbeddedResource Include="RootItem.xslt" LogicalName="DoenaSoft.FolderList.Xml.RootItem.xslt" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="DoenaSoft.ToolBox" Version="4.0.0" />
 	</ItemGroup>
 
 	<ItemGroup>
