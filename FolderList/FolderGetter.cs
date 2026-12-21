@@ -45,25 +45,28 @@ internal sealed class FolderGetter
             .Where(f => f.FullName != folder.FullName)
             .Distinct(new DirectoryInfoEqualityComparer());
 
+        // Consolidated folders (e.g. "Disc 1", "Disc 2") share their parent, so their files must be combined
         var folderInfos = folders
-            .Select(f => this.GetFolderInfo(f, files))
-            .Distinct()
+            .Select(f => new
+            {
+                Target = this.GetTargetFolder(f),
+                Files = GetFolderFiles(f, files),
+            })
+            .GroupBy(x => x.Target.FullName)
+            .Select(g => new FolderData(g.First().Target, g.SelectMany(x => x.Files)))
             .OrderBy(f => f.Folder.FullName)
             .ToList();
 
         return folderInfos;
     }
 
-    private FolderData GetFolderInfo(DirectoryInfo folder
-        , IEnumerable<FileInfo> allFiles)
+    private DirectoryInfo GetTargetFolder(DirectoryInfo folder)
     {
-        var folderFiles = GetFolderFiles(folder, allFiles);
+        var target = _folderConsolidator?.ShouldConsolidate(folder) == true
+            ? folder.Parent
+            : folder;
 
-        var folderData = _folderConsolidator?.ShouldConsolidate(folder) == true
-            ? new FolderData(folder.Parent, folderFiles)
-            : new FolderData(folder, folderFiles);
-
-        return folderData;
+        return target;
     }
 
     private static IEnumerable<FileInfo> GetFolderFiles(DirectoryInfo folder
